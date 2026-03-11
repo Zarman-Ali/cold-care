@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cold Care Portal | Titan Edition</title>
+    <style>
+        :root {
+            --cold-blue: #050A1F;
+            --black: #000000;
+            --cream: #FFF5E1;
+            --red-alert: #D90429;
+            --burnt-purple: #5E2B52;
+            --glass-bg: rgba(5, 10, 31, 0.7);
+            --admin-red: rgba(217, 4, 41, 0.1);
+        }
+
+        body {
+            background: radial-gradient(circle at top left, var(--burnt-purple) 0%, var(--black) 30%, var(--cold-blue) 100%);
+            background-attachment: fixed;
+            color: var(--cream);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            transition: background 0.5s;
+        }
+
+        body.admin-mode {
+            background: radial-gradient(circle at top right, var(--red-alert) 0%, var(--black) 30%, #1a0000 100%);
+        }
+
+        h1, h2, h3 { font-family: 'Arial Black', Impact, sans-serif; text-transform: uppercase; letter-spacing: 2px; margin-top: 0; }
+
+        .sidebar {
+            width: 280px; background: var(--glass-bg); backdrop-filter: blur(15px);
+            border-right: 2px solid var(--burnt-purple); padding: 30px 20px;
+            display: flex; flex-direction: column; gap: 20px; box-shadow: 5px 0 25px rgba(0,0,0,0.8); z-index: 10;
+            transition: border-color 0.5s;
+        }
+        
+        .admin-mode .sidebar { border-right: 2px solid var(--red-alert); }
+
+        .sidebar h1 { font-size: 2.2rem; text-shadow: 3px 3px 0px var(--red-alert); text-align: center; margin-bottom: 40px; }
+
+        .nav-btn {
+            background: transparent; color: var(--cream); border: 2px solid transparent; padding: 15px;
+            font-size: 1.2rem; font-weight: bold; text-align: left; border-radius: 8px; cursor: pointer;
+            transition: 0.3s; text-transform: uppercase;
+        }
+        .nav-btn:hover, .nav-btn.active { background: var(--burnt-purple); border-left: 5px solid var(--red-alert); transform: translateX(5px); }
+        .admin-mode .nav-btn:hover, .admin-mode .nav-btn.active { background: var(--red-alert); border-left: 5px solid var(--cream); color: var(--black); }
+
+        .main-content { flex: 1; padding: 40px; overflow-y: auto; position: relative; }
+        .view-section { display: none; animation: fadeIn 0.5s ease; }
+        .view-section.active { display: block; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; margin-top: 30px; }
+
+        .panel {
+            background: var(--glass-bg); backdrop-filter: blur(10px); border: 1px solid rgba(255, 245, 225, 0.1);
+            border-top: 3px solid var(--burnt-purple); border-radius: 12px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: border-color 0.5s;
+        }
+        .admin-mode .panel { border-top: 3px solid var(--red-alert); background: rgba(0,0,0,0.8); }
+
+        .stat-card { text-align: center; padding: 40px 20px; }
+        .stat-number { font-size: 4rem; font-family: 'Arial Black', sans-serif; color: var(--red-alert); text-shadow: 2px 2px 0 var(--black); margin: 10px 0; }
+
+        input, select {
+            width: 100%; padding: 15px; margin-bottom: 20px; background: rgba(0,0,0,0.5);
+            border: 1px solid var(--burnt-purple); color: var(--cream); border-radius: 6px; font-size: 1rem; box-sizing: border-box;
+        }
+        input:focus, select:focus { outline: none; border-color: var(--red-alert); box-shadow: 0 0 10px rgba(217, 4, 41, 0.3); }
+
+        button.action-btn {
+            width: 100%; padding: 15px; background: var(--red-alert); color: var(--cream);
+            font-family: 'Arial Black', sans-serif; font-size: 1.1rem; text-transform: uppercase;
+            border: none; border-radius: 6px; cursor: pointer; transition: 0.3s;
+        }
+        button.action-btn:hover { background: var(--cream); color: var(--red-alert); box-shadow: 0 0 20px rgba(255, 245, 225, 0.5); }
+
+        .list-item {
+            background: rgba(0,0,0,0.4); padding: 20px; border-left: 4px solid var(--burnt-purple);
+            margin-bottom: 15px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; transition: 0.2s;
+        }
+        .list-item:hover { background: rgba(94, 43, 82, 0.3); border-left-color: var(--red-alert); }
+
+        .badge { padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; background: var(--cold-blue); color: var(--cream); }
+        .badge.pending { background: var(--burnt-purple); }
+        .badge.confirmed { background: #e67e22; color: #000; }
+        .badge.completed { background: #2ecc71; color: #000; }
+
+        .btn-small { background: transparent; border: 1px solid var(--cream); color: var(--cream); padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.3s; margin-left: 5px;}
+        .btn-small.danger { border-color: var(--red-alert); color: var(--red-alert); }
+        .btn-small.danger:hover { background: var(--red-alert); color: var(--cream); }
+        .btn-small.success { border-color: #2ecc71; color: #2ecc71; }
+        .btn-small.success:hover { background: #2ecc71; color: #000; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* TOAST CONTAINER */
+        #toast-container { position: fixed; bottom: 30px; right: 30px; display: flex; flex-direction: column; gap: 10px; z-index: 1000; }
+        .toast {
+            background: var(--cream); color: var(--black); padding: 20px 30px; border-radius: 8px; font-weight: bold;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.9); animation: slideInRight 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border-bottom: 5px solid var(--red-alert); min-width: 250px;
+        }
+        @keyframes slideInRight { from { transform: translateX(120%); } to { transform: translateX(0); } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+        /* ADMIN TABLE */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        th { color: var(--red-alert); font-family: 'Arial Black', sans-serif; text-transform: uppercase; }
+        tr:hover { background: rgba(255,255,255,0.05); }
+
+    </style>
+</head>
+<body>
+
+    <div class="sidebar" id="user-sidebar">
+        <h1>COLD CARE</h1>
+        <button class="nav-btn active" onclick="switchView('user-book', this)">Book Session</button>
+        <button class="nav-btn" onclick="switchView('user-schedule', this)">My Schedule</button>
+    </div>
+
+    <div class="sidebar" id="admin-sidebar" style="display: none;">
+        <h1 style="color: var(--red-alert); text-shadow: 2px 2px 0 var(--cream);">COMMAND<br>CENTER</h1>
+        <button class="nav-btn active" onclick="switchView('admin-dash', this)">Analytics Dash</button>
+        <button class="nav-btn" onclick="switchView('admin-apts', this)">Manage Bookings</button>
+        <button class="nav-btn" onclick="switchView('admin-logs', this)">Live System Logs</button>
+        <button class="nav-btn" onclick="switchView('admin-doctors', this)">Staff Registry</button>
+        <div style="margin-top: auto;">
+            <p style="font-size: 0.8rem; opacity: 0.6;" id="sys-health">Health: Checking...</p>
+        </div>
+    </div>
+
+    <div class="main-content">
+        
+        <div id="user-book" class="view-section active">
+            <div class="panel" style="max-width: 600px; margin: 0 auto;">
+                <h2>Request Appointment</h2>
+                <form id="appointmentForm">
+                    <input type="text" id="patientName" placeholder="Patient Full Name" required>
+                    <select id="doctorSelect" required><option value="">Loading Doctors...</option></select>
+                    <input type="datetime-local" id="appointmentDate" required>
+                    <button type="submit" class="action-btn">Submit Request</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="user-schedule" class="view-section">
+            <div class="panel">
+                <h2>Public Schedule</h2>
+                <div id="publicAppointmentList"><p style="opacity: 0.6;">Loading...</p></div>
+            </div>
+        </div>
+
+
+        <div id="admin-dash" class="view-section">
+            <h2>Command Overview</h2>
+            <div class="grid">
+                <div class="panel stat-card">
+                    <h3>Total Bookings</h3>
+                    <div class="stat-number" id="stat-appointments">0</div>
+                </div>
+                <div class="panel stat-card">
+                    <h3>System Events</h3>
+                    <div class="stat-number" id="stat-logs" style="color: var(--cream);">0</div>
+                </div>
+                <div class="panel stat-card">
+                    <h3>Top Doctor Load</h3>
+                    <div class="stat-number" id="stat-top-doc" style="color: var(--burnt-purple); font-size: 2rem;">--</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="admin-apts" class="view-section">
+            <div class="panel">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2>Master Appointment Controller</h2>
+                    <input type="text" id="patientSearch" placeholder="Filter by Patient Name..." style="width: 300px; margin: 0;" onkeyup="filterAdminApts()">
+                </div>
+                
+                <div id="editFormContainer" style="display: none; background: rgba(217,4,41,0.1); padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid var(--red-alert);">
+                    <h3 style="color: var(--red-alert);">Modify Appointment</h3>
+                    <form id="editForm" style="display: flex; gap: 10px;">
+                        <input type="hidden" id="editAptId">
+                        <input type="text" id="editPatient" required style="margin:0;">
+                        <select id="editDoctor" required style="margin:0;"></select>
+                        <input type="datetime-local" id="editDate" required style="margin:0;">
+                        <button type="submit" class="action-btn" style="width: auto; padding: 0 20px;">Save</button>
+                        <button type="button" class="btn-small danger" onclick="document.getElementById('editFormContainer').style.display='none'">Cancel</button>
+                    </form>
+                </div>
+
+                <div style="overflow-x: auto;">
+                    <table id="adminAptTable">
+                        <thead><tr><th>Patient</th><th>Doctor ID</th><th>Date/Time</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody id="adminAptList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="admin-logs" class="view-section">
+            <div class="panel">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2>Live Kafka Event Stream</h2>
+                    <div>
+                        <button class="btn-small success" onclick="exportCSV()">Export CSV</button>
+                        <button class="btn-small danger" onclick="clearLogs()">Purge Logs</button>
+                    </div>
+                </div>
+                <div id="auditLogList" style="margin-top: 20px; max-height: 500px; overflow-y: auto; background: rgba(0,0,0,0.5); padding: 15px; border-radius: 6px;">
+                    <p style="opacity: 0.5">Fetching microservice logs...</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="admin-doctors" class="view-section">
+             <div class="grid">
+                <div class="panel">
+                    <h2>Registry Addition</h2>
+                    <form id="doctorForm">
+                        <input type="text" id="docName" placeholder="Doctor Name" required>
+                        <select id="docSpecialty" required>
+                            <option value="Cardiology">Cardiology</option>
+                            <option value="Neurology">Neurology</option>
+                            <option value="General Practice">General Practice</option>
+                            <option value="Surgery">Surgery</option>
+                        </select>
+                        <select id="docStatus" required>
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                        <button type="submit" class="action-btn" style="background: var(--burnt-purple);">Add Staff</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <h2>System Staff</h2>
+                    <div id="adminDoctorList"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        const API = 'http://localhost:8080/api';
+        let isAdmin = false;
+        let logInterval = null;
+        let globalDoctors = [];
+        let globalAppointments = [];
+
+        // --- ROUTING & INIT ---
+        function checkRoute() {
+            isAdmin = window.location.hash === '#admin';
+            document.body.className = isAdmin ? 'admin-mode' : '';
+            document.getElementById('user-sidebar').style.display = isAdmin ? 'none' : 'flex';
+            document.getElementById('admin-sidebar').style.display = isAdmin ? 'flex' : 'none';
+            
+            if(isAdmin) {
+                switchView('admin-dash', document.querySelector('#admin-sidebar .nav-btn'));
+                checkHealth();
+                if(!logInterval) logInterval = setInterval(loadLogs, 5000); // Feature: Real-time polling
+            } else {
+                switchView('user-book', document.querySelector('#user-sidebar .nav-btn'));
+                if(logInterval) clearInterval(logInterval);
+            }
+            loadData();
+        }
+
+        window.addEventListener('hashchange', checkRoute);
+        window.addEventListener('DOMContentLoaded', checkRoute);
+
+        function switchView(viewId, btnElement) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+            if(btnElement) btnElement.classList.add('active');
+        }
+
+        // --- TOAST SYSTEM (Stackable) ---
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            toast.className = "toast";
+            toast.innerText = msg;
+            if(type === 'error') toast.style.borderBottomColor = "var(--red-alert)";
+            if(type === 'warn') toast.style.borderBottomColor = "#e67e22";
+            
+            container.appendChild(toast);
+            setTimeout(() => { 
+                toast.style.animation = "fadeOut 0.5s forwards"; 
+                setTimeout(() => toast.remove(), 500);
+            }, 4000);
+        }
+
+        // --- DATA LOADING ---
+        async function loadData() {
+            await loadDoctors();
+            await loadAppointments();
+            if(isAdmin) {
+                loadStats();
+                loadLogs();
+            }
+        }
+
+        async function checkHealth() {
+            try {
+                const res = await fetch(`${API}/system/health`);
+                const h = await res.json();
+                document.getElementById('sys-health').innerText = `DB: ${h.db} | Kafka: ${h.kafka}`;
+                document.getElementById('sys-health').style.color = '#2ecc71';
+            } catch(e) {
+                document.getElementById('sys-health').innerText = "SYSTEM OFFLINE";
+                document.getElementById('sys-health').style.color = 'var(--red-alert)';
+            }
+        }
+
+        // --- DOCTORS ---
+        async function loadDoctors() {
+            try {
+                const res = await fetch(`${API}/doctors`);
+                globalDoctors = await res.json();
+                
+                // Populate Dropdowns
+                const selects = ['doctorSelect', 'editDoctor'];
+                selects.forEach(id => {
+                    const el = document.getElementById(id);
+                    if(el) {
+                        el.innerHTML = '<option value="">-- Select --</option>';
+                        globalDoctors.forEach(doc => {
+                            if(doc.status !== 'Inactive') el.innerHTML += `<option value="${doc.id}">${doc.name} (${doc.specialization})</option>`;
+                        });
+                    }
+                });
+
+                // Populate Admin List
+                const list = document.getElementById('adminDoctorList');
+                if(list) {
+                    list.innerHTML = '';
+                    globalDoctors.forEach(doc => {
+                        const statusColor = doc.status === 'Active' ? '#2ecc71' : 'var(--red-alert)';
+                        list.innerHTML += `
+                            <div class="list-item" style="padding: 10px;">
+                                <div><strong>${doc.name}</strong> <span style="font-size: 0.8em; opacity: 0.7;">(${doc.specialization})</span></div>
+                                <div style="color: ${statusColor}; font-weight: bold; font-size: 0.8rem;">${doc.status || 'Active'}</div>
+                            </div>`;
+                    });
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        document.getElementById('doctorForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = { name: document.getElementById('docName').value, specialization: document.getElementById('docSpecialty').value, status: document.getElementById('docStatus').value };
+            await fetch(`${API}/doctors`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            showToast("Staff Registered"); document.getElementById('doctorForm').reset(); loadDoctors();
+        });
+
+        // --- APPOINTMENTS ---
+        async function loadAppointments() {
+            try {
+                const res = await fetch(`${API}/appointments`);
+                globalAppointments = await res.json();
+                renderAppointments();
+                
+                // Calculate Top Doctor Load
+                if(isAdmin && globalAppointments.length > 0) {
+                    const docCounts = {};
+                    globalAppointments.forEach(a => docCounts[a.doctorId] = (docCounts[a.doctorId] || 0) + 1);
+                    const topDocId = Object.keys(docCounts).reduce((a, b) => docCounts[a] > docCounts[b] ? a : b);
+                    const docObj = globalDoctors.find(d => d.id === topDocId);
+                    document.getElementById('stat-top-doc').innerText = docObj ? docObj.name : 'Unknown';
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function renderAppointments(filterText = '') {
+            const pubList = document.getElementById('publicAppointmentList');
+            const admList = document.getElementById('adminAptList');
+            if(pubList) pubList.innerHTML = '';
+            if(admList) admList.innerHTML = '';
+
+            const filtered = globalAppointments.filter(a => a.patientName.toLowerCase().includes(filterText.toLowerCase()));
+
+            filtered.forEach(apt => {
+                const doc = globalDoctors.find(d => d.id === apt.doctorId);
+                const docName = doc ? doc.name : apt.doctorId;
+                const dt = new Date(apt.appointmentDate).toLocaleString();
+                let badgeCls = apt.status === 'CONFIRMED' ? 'confirmed' : (apt.status === 'COMPLETED' ? 'completed' : 'pending');
+
+                // Public View
+                if(pubList && !isAdmin) {
+                    pubList.innerHTML += `
+                        <div class="list-item">
+                            <div><strong>${apt.patientName}</strong><br><span style="opacity:0.7">w/ ${docName}</span></div>
+                            <div style="text-align: right;"><span class="badge ${badgeCls}">${apt.status}</span><br><span style="font-size:0.8rem">${dt}</span></div>
+                        </div>`;
+                }
+
+                // Admin View Table
+                if(admList && isAdmin) {
+                    admList.innerHTML += `
+                        <tr>
+                            <td><strong>${apt.patientName}</strong></td>
+                            <td>${docName}</td>
+                            <td>${dt}</td>
+                            <td><span class="badge ${badgeCls}">${apt.status}</span></td>
+                            <td>
+                                <button class="btn-small success" onclick="updateStatus('${apt.id}', 'CONFIRMED')">✔</button>
+                                <button class="btn-small success" onclick="updateStatus('${apt.id}', 'COMPLETED')" style="background:#2ecc71; color:#000;">★</button>
+                                <button class="btn-small" onclick="openEdit('${apt.id}')">Edit</button>
+                                <button class="btn-small danger" onclick="confirmDelete('${apt.id}')">X</button>
+                            </td>
+                        </tr>`;
+                }
+            });
+        }
+
+        function filterAdminApts() {
+            renderAppointments(document.getElementById('patientSearch').value);
+        }
+
+        document.getElementById('appointmentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = { patientName: document.getElementById('patientName').value, doctorId: document.getElementById('doctorSelect').value, appointmentDate: document.getElementById('appointmentDate').value, status: "PENDING" };
+            const res = await fetch(`${API}/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if(res.ok) { showToast("Booking Requested!"); document.getElementById('appointmentForm').reset(); loadAppointments(); }
+        });
+
+        // Feature: Full CRUD Edit
+        function openEdit(id) {
+            const apt = globalAppointments.find(a => a.id === id);
+            if(!apt) return;
+            document.getElementById('editAptId').value = apt.id;
+            document.getElementById('editPatient').value = apt.patientName;
+            document.getElementById('editDoctor').value = apt.doctorId;
+            document.getElementById('editDate').value = apt.appointmentDate.substring(0, 16); // format for datetime-local
+            document.getElementById('editFormContainer').style.display = 'block';
+        }
+
+        document.getElementById('editForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editAptId').value;
+            const payload = { 
+                patientName: document.getElementById('editPatient').value, 
+                doctorId: document.getElementById('editDoctor').value, 
+                appointmentDate: document.getElementById('editDate').value 
+            };
+            await fetch(`${API}/appointments/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            showToast("Appointment Modified", "warn");
+            document.getElementById('editFormContainer').style.display = 'none';
+            loadData();
+        });
+
+        // Feature: Status Workflow
+        async function updateStatus(id, newStatus) {
+            await fetch(`${API}/appointments/${id}/status?status=${newStatus}`, { method: 'PATCH' });
+            showToast(`Status updated to ${newStatus}`);
+            loadData();
+        }
+
+        // Feature: Action Confirmation Modal
+        async function confirmDelete(id) {
+            if(confirm("CRITICAL: Are you sure you want to permanently cancel this booking?")) {
+                await fetch(`${API}/appointments/${id}`, { method: 'DELETE' });
+                showToast("Booking Terminated", "error");
+                loadData();
+            }
+        }
+
+        // --- DASHBOARD & LOGS ---
+        async function loadStats() {
+            try {
+                const res = await fetch(`${API}/dashboard/stats`);
+                const stats = await res.json();
+                document.getElementById('stat-appointments').innerText = stats.totalAppointments;
+                document.getElementById('stat-logs').innerText = stats.totalAuditLogs;
+            } catch(e){}
+        }
+
+        async function loadLogs() {
+            if(!isAdmin) return;
+            try {
+                const res = await fetch(`${API}/dashboard/logs`);
+                const logs = await res.json();
+                const list = document.getElementById('auditLogList');
+                list.innerHTML = logs.length === 0 ? '<p>No system events.</p>' : '';
+                
+                logs.slice().reverse().forEach(log => { // Show newest first
+                    let color = "var(--cream)";
+                    if(log.eventMessage.includes("[DELETE]")) color = "var(--red-alert)";
+                    if(log.eventMessage.includes("[UPDATE]")) color = "#e67e22";
+                    
+                    list.innerHTML += `
+                        <div style="padding: 10px; border-bottom: 1px solid #333; font-family: monospace; font-size: 0.9rem;">
+                            <span style="color: ${color}; font-weight: bold;">[${new Date(log.timestamp).toLocaleTimeString()}]</span> 
+                            ${log.eventMessage}
+                        </div>`;
+                });
+            } catch(e){}
+        }
+
+        // Feature: CSV Export
+        async function exportCSV() {
+            const res = await fetch(`${API}/dashboard/logs`);
+            const logs = await res.json();
+            let csvContent = "data:text/csv;charset=utf-8,ID,Timestamp,Event\n";
+            logs.forEach(e => { csvContent += `${e.id},${e.timestamp},"${e.eventMessage}"\n`; });
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "system_audit_logs.csv");
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+
+        async function clearLogs() {
+            if(confirm("WARNING: This will permanently wipe the Kafka Audit DB. Proceed?")) {
+                await fetch(`${API}/dashboard/logs`, { method: 'DELETE' });
+                showToast("Audit Logs Purged", "error");
+                loadLogs();
+            }
+        }
+
+    </script>
+</body>
+</html>
